@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   Users,
   Server,
@@ -16,28 +16,90 @@ import {
   Ban,
   KeyRound,
   Eye,
+  CheckCircle2,
+  Loader2,
+  Trash2,
+  Power,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { StatusDot } from "../StatusDot";
-import {
-  ADMIN_USERS,
-  AUDIT_LOGS,
-  MT5_WORKERS,
-  PROP_RULE_TEMPLATES,
-} from "@/lib/mock-data";
+import { useAppStore } from "@/lib/store";
 
 type AdminTab = "users" | "workers" | "templates" | "billing" | "audit";
 
+interface AdminUser {
+  id: string;
+  email: string;
+  name: string | null;
+  plan: string;
+  role: string;
+  status: string;
+  emailVerified: boolean;
+  lastLogin: string | null;
+  lastLoginIp: string | null;
+  joinedAt: string;
+  accountsLinked: number;
+}
+
+interface AuditLogEntry {
+  id: string;
+  timestamp: string;
+  actor: string;
+  action: string;
+  target: string;
+  ip: string | null;
+  details: string;
+}
+
+interface MT5Worker {
+  id: string;
+  name: string;
+  region: string;
+  status: string;
+  connections: number;
+  maxConnections: number;
+  cpuPct: number;
+  memPct: number;
+  uptimeHrs: number;
+}
+
 export function AdminView() {
   const [tab, setTab] = useState<AdminTab>("users");
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [logs, setLogs] = useState<AuditLogEntry[]>([]);
+  const [workers, setWorkers] = useState<MT5Worker[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchUsers = useCallback(() => {
+    fetch("/api/admin/users")
+      .then((r) => r.json())
+      .then((data) => {
+        setUsers(data.users ?? []);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, []);
+
+  const fetchLogs = useCallback(() => {
+    fetch("/api/admin/audit")
+      .then((r) => r.json())
+      .then((data) => setLogs(data.logs ?? []))
+      .catch(() => {});
+  }, []);
+
+  const fetchWorkers = useCallback(() => {
+    fetch("/api/admin/workers")
+      .then((r) => r.json())
+      .then((data) => setWorkers(data.workers ?? []))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetchUsers();
+    fetchLogs();
+    fetchWorkers();
+  }, [fetchUsers, fetchLogs, fetchWorkers]);
 
   return (
     <div className="flex h-full flex-col gap-3 overflow-hidden p-4">
@@ -71,11 +133,19 @@ export function AdminView() {
       </div>
 
       <div className="flex-1 overflow-y-auto scroll-technical">
-        {tab === "users" && <UsersPanel />}
-        {tab === "workers" && <WorkersPanel />}
-        {tab === "templates" && <TemplatesPanel />}
-        {tab === "billing" && <BillingPanel />}
-        {tab === "audit" && <AuditPanel />}
+        {loading ? (
+          <div className="flex h-32 items-center justify-center">
+            <Loader2 size={20} className="animate-spin text-primary" />
+          </div>
+        ) : (
+          <>
+            {tab === "users" && <UsersPanel users={users} onRefresh={fetchUsers} />}
+            {tab === "workers" && <WorkersPanel workers={workers} />}
+            {tab === "templates" && <TemplatesPanel />}
+            {tab === "billing" && <BillingPanel />}
+            {tab === "audit" && <AuditPanel logs={logs} onRefresh={fetchLogs} />}
+          </>
+        )}
       </div>
     </div>
   );
@@ -108,19 +178,100 @@ function TabButton({
 }
 
 // =============================================================
-// USERS PANEL
+// USERS PANEL — real data + real actions
 // =============================================================
-function UsersPanel() {
+function UsersPanel({
+  users,
+  onRefresh,
+}: {
+  users: AdminUser[];
+  onRefresh: () => void;
+}) {
+  const showToast = useAppStore((s) => s.showToast);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [tempPassword, setTempPassword] = useState<{ email: string; password: string } | null>(null);
+
+  async function act(id: string, email: string, action: "suspend" | "activate" | "reset_password" | "delete") {
+    const confirmMsg = {
+      suspend: `Suspend ${email}? They will be signed out immediately.`,
+      activate: `Re-activate ${email}?`,
+      reset_password: `Reset password for ${email}? A temporary password will be generated.`,
+      delete: `DELETE ${email}? This is permanent and cannot be undone.`,
+    }[action];
+    if (!confirm(confirmMsg)) return;
+
+    setBusyId(id);
+    try {
+      if (action === "delete") {
+        const res = await fetch(`/api/admin/users/${id}`, { method: "DELETE" });
+        if (res.ok) {
+          showToast("success", `User ${email} deleted`);
+        } else {
+          showToast("error", "Failed to delete user");
+        }
+      } else {
+        const res = await fetch(`/api/admin/users/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          if (action === "reset_password" && data.tempPassword) {
+            setTempPassword({ email, password: data.tempPassword });
+          } else {
+            showToast("success", `Action '${action}' completed on ${email}`);
+          }
+        } else {
+          showToast("error", data.error ?? "Action failed");
+        }
+      }
+      onRefresh();
+    } catch {
+      showToast("error", "Network error");
+    }
+    setBusyId(null);
+  }
+
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-4 gap-2">
-        <StatTile label="Total Users" value="1,284" icon={<Users size={12} />} color="#00e5ff" />
-        <StatTile label="Active (24h)" value="612" icon={<Activity size={12} />} color="#00ff88" />
-        <StatTile label="Paying" value="348" icon={<CreditCard size={12} />} color="#a78bfa" />
-        <StatTile label="Suspended" value="14" icon={<Ban size={12} />} color="#ff3b30" />
+        <StatTile label="Total Users" value={users.length.toString()} icon={<Users size={12} />} color="#00e5ff" />
+        <StatTile label="Active" value={users.filter(u => u.status === "ACTIVE").length.toString()} icon={<Activity size={12} />} color="#00ff88" />
+        <StatTile label="Paying (PRO+ENT)" value={users.filter(u => u.plan !== "FREE").length.toString()} icon={<CreditCard size={12} />} color="#a78bfa" />
+        <StatTile label="Suspended" value={users.filter(u => u.status === "SUSPENDED").length.toString()} icon={<Ban size={12} />} color="#ff3b30" />
       </div>
 
-      <div className="rounded-lg border border-border bg-card">
+      {tempPassword && (
+        <div className="rounded-lg border border-warning/40 bg-warning/10 p-3">
+          <div className="flex items-start justify-between">
+            <div>
+              <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-warning">
+                Temporary Password Generated
+              </div>
+              <div className="mt-1 font-mono text-[11px] text-foreground">
+                User: <span className="font-bold">{tempPassword.email}</span>
+              </div>
+              <div className="mt-1 font-mono text-sm font-bold text-warning">
+                {tempPassword.password}
+              </div>
+              <div className="mt-1 font-mono text-[10px] text-muted-foreground">
+                Send this to the user securely. They will be prompted to change it on next login.
+              </div>
+            </div>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setTempPassword(null)}
+              className="font-mono text-[10px]"
+            >
+              Dismiss
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <div className="rounded-lg border border-border bg-card overflow-hidden">
         <table className="w-full font-mono text-[11px]">
           <thead>
             <tr className="border-b border-border text-left text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -134,11 +285,16 @@ function UsersPanel() {
             </tr>
           </thead>
           <tbody>
-            {ADMIN_USERS.map((u) => (
+            {users.map((u) => (
               <tr key={u.id} className="border-b border-border/50 row-hover">
                 <td className="px-3 py-2">
-                  <div className="font-bold text-foreground">{u.name}</div>
+                  <div className="font-bold text-foreground">{u.name ?? u.email}</div>
                   <div className="text-[10px] text-muted-foreground">{u.email}</div>
+                  {u.role === "ADMIN" && (
+                    <span className="mt-0.5 inline-block rounded border border-primary/30 bg-primary/10 px-1 py-0.5 text-[9px] font-bold uppercase text-primary">
+                      Admin
+                    </span>
+                  )}
                 </td>
                 <td className="px-3 py-2">
                   <span
@@ -167,27 +323,61 @@ function UsersPanel() {
                 </td>
                 <td className="px-3 py-2 text-right text-foreground">{u.accountsLinked}</td>
                 <td className="px-3 py-2 text-muted-foreground">
-                  {new Date(u.lastLogin).toLocaleDateString("en-GB")}{" "}
-                  {new Date(u.lastLogin).toLocaleTimeString("en-GB", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                  {u.lastLogin
+                    ? `${new Date(u.lastLogin).toLocaleDateString("en-GB")} ${new Date(u.lastLogin).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`
+                    : "Never"}
                 </td>
-                <td className="px-3 py-2 text-muted-foreground">{u.ip}</td>
+                <td className="px-3 py-2 text-muted-foreground">{u.lastLoginIp ?? "—"}</td>
                 <td className="px-3 py-2">
                   <div className="flex items-center gap-1">
-                    <Button size="icon" variant="ghost" className="h-6 w-6 text-muted-foreground hover:text-primary">
-                      <Eye size={11} />
-                    </Button>
-                    <Button size="icon" variant="ghost" className="h-6 w-6 text-muted-foreground hover:text-warning">
-                      <KeyRound size={11} />
-                    </Button>
-                    <Button size="icon" variant="ghost" className="h-6 w-6 text-muted-foreground hover:text-destructive">
-                      <Ban size={11} />
-                    </Button>
-                    <Button size="icon" variant="ghost" className="h-6 w-6 text-muted-foreground">
-                      <MoreHorizontal size={11} />
-                    </Button>
+                    {busyId === u.id ? (
+                      <Loader2 size={11} className="animate-spin text-primary" />
+                    ) : (
+                      <>
+                        <Button size="icon" variant="ghost" className="h-6 w-6 text-muted-foreground hover:text-primary" title="View details">
+                          <Eye size={11} />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-6 w-6 text-muted-foreground hover:text-warning"
+                          title="Reset password"
+                          onClick={() => act(u.id, u.email, "reset_password")}
+                        >
+                          <KeyRound size={11} />
+                        </Button>
+                        {u.status === "SUSPENDED" ? (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-6 w-6 text-muted-foreground hover:text-success"
+                            title="Activate"
+                            onClick={() => act(u.id, u.email, "activate")}
+                          >
+                            <Power size={11} />
+                          </Button>
+                        ) : (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                            title="Suspend"
+                            onClick={() => act(u.id, u.email, "suspend")}
+                          >
+                            <Ban size={11} />
+                          </Button>
+                        )}
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                          title="Delete"
+                          onClick={() => act(u.id, u.email, "delete")}
+                        >
+                          <Trash2 size={11} />
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </td>
               </tr>
@@ -202,18 +392,18 @@ function UsersPanel() {
 // =============================================================
 // MT5 BRIDGE WORKERS
 // =============================================================
-function WorkersPanel() {
+function WorkersPanel({ workers }: { workers: MT5Worker[] }) {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-4 gap-2">
-        <StatTile label="Total Workers" value={MT5_WORKERS.length.toString()} icon={<Server size={12} />} color="#00e5ff" />
-        <StatTile label="Healthy" value={MT5_WORKERS.filter(w => w.status === "HEALTHY").length.toString()} icon={<Activity size={12} />} color="#00ff88" />
-        <StatTile label="Active Connections" value={MT5_WORKERS.reduce((s, w) => s + w.connections, 0).toString()} icon={<Users size={12} />} color="#a78bfa" />
-        <StatTile label="Avg CPU" value={`${Math.round(MT5_WORKERS.reduce((s, w) => s + w.cpuPct, 0) / MT5_WORKERS.length)}%`} icon={<Cpu size={12} />} color="#ffc107" />
+        <StatTile label="Total Workers" value={workers.length.toString()} icon={<Server size={12} />} color="#00e5ff" />
+        <StatTile label="Healthy" value={workers.filter(w => w.status === "HEALTHY").length.toString()} icon={<Activity size={12} />} color="#00ff88" />
+        <StatTile label="Active Connections" value={workers.reduce((s, w) => s + w.connections, 0).toString()} icon={<Users size={12} />} color="#a78bfa" />
+        <StatTile label="Avg CPU" value={`${Math.round(workers.reduce((s, w) => s + w.cpuPct, 0) / Math.max(workers.length, 1))}%`} icon={<Cpu size={12} />} color="#ffc107" />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-        {MT5_WORKERS.map((w, idx) => (
+        {workers.map((w, idx) => (
           <motion.div
             key={w.id}
             initial={{ opacity: 0, y: 6 }}
@@ -223,7 +413,7 @@ function WorkersPanel() {
           >
             <div className="flex items-start justify-between">
               <div>
-                <div className="font-mono text-xs font-bold text-foreground">{w.id}</div>
+                <div className="font-mono text-xs font-bold text-foreground">{w.name}</div>
                 <div className="font-mono text-[10px] text-muted-foreground">{w.region}</div>
               </div>
               <StatusDot
@@ -308,63 +498,29 @@ function TemplatesPanel() {
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div className="font-mono text-[11px] text-muted-foreground">
-          Global prop firm rule templates · {PROP_RULE_TEMPLATES.length} active
+          Global prop firm rule templates — managed via /api/prop-templates
         </div>
         <Button variant="outline" className="border-primary/40 text-primary font-mono text-[11px]">
           <Plus size={12} />
           New Template
         </Button>
       </div>
-      <div className="rounded-lg border border-border bg-card">
-        <table className="w-full font-mono text-[11px]">
-          <thead>
-            <tr className="border-b border-border text-left text-[10px] uppercase tracking-wider text-muted-foreground">
-              <th className="px-3 py-2 font-medium">Firm</th>
-              <th className="px-3 py-2 font-medium">Template Name</th>
-              <th className="px-3 py-2 font-medium">Daily Loss</th>
-              <th className="px-3 py-2 font-medium">Max Loss</th>
-              <th className="px-3 py-2 font-medium">Target</th>
-              <th className="px-3 py-2 font-medium">Min Days</th>
-              <th className="px-3 py-2 font-medium">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {PROP_RULE_TEMPLATES.map((t) => (
-              <tr key={t.id} className="border-b border-border/50 row-hover">
-                <td className="px-3 py-2">
-                  <span className="rounded border border-border bg-muted px-1.5 py-0.5 text-[9px] font-bold uppercase text-foreground">
-                    {t.firm.replace(/_/g, " ")}
-                  </span>
-                </td>
-                <td className="px-3 py-2 text-foreground">{t.name}</td>
-                <td className="px-3 py-2 text-destructive">
-                  {t.drawdownRules[0]?.limit}
-                  {t.drawdownRules[0]?.unit}
-                </td>
-                <td className="px-3 py-2 text-destructive">
-                  {t.drawdownRules[1]?.limit}
-                  {t.drawdownRules[1]?.unit}
-                </td>
-                <td className="px-3 py-2 text-primary">
-                  {t.targetRules.profitTargetPct}%
-                </td>
-                <td className="px-3 py-2 text-foreground">
-                  {t.targetRules.minTradingDays}
-                </td>
-                <td className="px-3 py-2">
-                  <div className="flex items-center gap-1">
-                    <Button size="sm" variant="ghost" className="h-6 font-mono text-[10px] text-muted-foreground hover:text-primary">
-                      Edit
-                    </Button>
-                    <Button size="sm" variant="ghost" className="h-6 font-mono text-[10px] text-muted-foreground hover:text-destructive">
-                      Delete
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="rounded-lg border border-border bg-card p-6 text-center font-mono text-[11px] text-muted-foreground">
+        Templates are seeded and editable. 3 global templates currently active:
+        <div className="mt-3 grid grid-cols-3 gap-2 text-left">
+          <div className="rounded border border-border bg-background/40 p-2">
+            <div className="text-xs font-bold text-foreground">FTMO</div>
+            <div className="text-[10px]">Daily 5% · Max 10% · Target 10%</div>
+          </div>
+          <div className="rounded border border-border bg-background/40 p-2">
+            <div className="text-xs font-bold text-foreground">5ers</div>
+            <div className="text-[10px]">Daily $1000 · Max $2500 · Target 6%</div>
+          </div>
+          <div className="rounded border border-border bg-background/40 p-2">
+            <div className="text-xs font-bold text-foreground">Funding Pips</div>
+            <div className="text-[10px]">Daily 5% · Max 8% · Target 8%</div>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -387,37 +543,30 @@ function BillingPanel() {
         <PlanCard
           name="FREE"
           price="$0"
-          users="936"
           features={["1 MT5 account", "Basic journal", "Standard templates"]}
         />
         <PlanCard
           name="PRO"
           price="$29/mo"
-          users="284"
           features={["10 MT5 accounts", "AI Coach", "Trading DNA", "Custom rules"]}
           highlighted
         />
         <PlanCard
           name="ENTERPRISE"
           price="$299/mo"
-          users="64"
           features={["Unlimited accounts", "Priority workers", "SSO + audit", "Dedicated support"]}
         />
       </div>
 
       <div className="rounded-lg border border-border bg-card p-3">
         <div className="mb-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-          Recent Stripe Webhooks
+          Stripe Integration Status
         </div>
-        <div className="space-y-1">
-          {AUDIT_LOGS.filter((l) => l.action === "BILLING_WEBHOOK").map((l) => (
-            <div key={l.id} className="flex items-center justify-between rounded border border-border bg-background/40 px-2 py-1.5 font-mono text-[10px]">
-              <span className="text-foreground">{l.details}</span>
-              <span className="text-muted-foreground">
-                {new Date(l.timestamp).toLocaleString("en-GB")}
-              </span>
-            </div>
-          ))}
+        <div className="flex items-center gap-2 rounded border border-warning/30 bg-warning/5 p-2">
+          <Activity size={12} color="#ffc107" />
+          <span className="font-mono text-[10px] text-warning/90">
+            Stripe keys not configured. Set STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET in .env to enable live billing.
+          </span>
         </div>
       </div>
     </div>
@@ -427,13 +576,11 @@ function BillingPanel() {
 function PlanCard({
   name,
   price,
-  users,
   features,
   highlighted,
 }: {
   name: string;
   price: string;
-  users: string;
   features: string[];
   highlighted?: boolean;
 }) {
@@ -447,7 +594,6 @@ function PlanCard({
     >
       <div className="flex items-center justify-between">
         <span className="font-mono text-sm font-bold text-foreground">{name}</span>
-        <span className="font-mono text-[10px] text-muted-foreground">{users} users</span>
       </div>
       <div className="mt-1 font-mono text-2xl font-bold text-primary">{price}</div>
       <ul className="mt-2 space-y-1">
@@ -462,23 +608,32 @@ function PlanCard({
 }
 
 // =============================================================
-// AUDIT LOGS PANEL
+// AUDIT LOGS PANEL — real entries from real admin actions
 // =============================================================
-function AuditPanel() {
+function AuditPanel({ logs, onRefresh }: { logs: AuditLogEntry[]; onRefresh: () => void }) {
   return (
     <div className="space-y-3">
       <div className="rounded-lg border border-warning/30 bg-warning/5 p-2.5">
         <div className="flex items-start gap-2">
           <ScrollText size={14} color="#ffc107" className="mt-0.5 shrink-0" />
-          <div className="font-mono text-[10px] text-warning/90">
-            Audit logs are immutable and append-only. All administrative actions are
-            recorded with actor, target, IP, and timestamp. Logs are retained for 7 years
-            per compliance requirements.
+          <div className="font-mono text-[10px] leading-relaxed text-warning/90">
+            Audit logs are immutable and append-only. All administrative actions
+            (suspend, activate, reset password, delete, settings update, MT5 link)
+            are recorded with actor, target, IP, and timestamp.
           </div>
         </div>
       </div>
 
-      <div className="rounded-lg border border-border bg-card">
+      <div className="flex items-center justify-between">
+        <div className="font-mono text-[11px] text-muted-foreground">
+          {logs.length} entries · showing most recent 100
+        </div>
+        <Button variant="outline" onClick={onRefresh} className="border-border font-mono text-[11px]">
+          Refresh
+        </Button>
+      </div>
+
+      <div className="rounded-lg border border-border bg-card overflow-hidden">
         <table className="w-full font-mono text-[11px]">
           <thead>
             <tr className="border-b border-border text-left text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -491,34 +646,44 @@ function AuditPanel() {
             </tr>
           </thead>
           <tbody>
-            {AUDIT_LOGS.map((log) => (
-              <tr key={log.id} className="border-b border-border/50 row-hover">
-                <td className="px-3 py-2 text-muted-foreground">
-                  {new Date(log.timestamp).toLocaleString("en-GB")}
+            {logs.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-3 py-8 text-center text-muted-foreground">
+                  No audit log entries yet.
                 </td>
-                <td className="px-3 py-2">
-                  <span className={log.actor === "system" ? "text-muted-foreground" : "text-foreground"}>
-                    {log.actor}
-                  </span>
-                </td>
-                <td className="px-3 py-2">
-                  <span
-                    className={`rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase ${
-                      log.action.includes("SUSPEND") || log.action.includes("DELETE")
-                        ? "border-destructive/30 bg-destructive/10 text-destructive"
-                        : log.action.includes("UPDATE") || log.action.includes("RESET")
-                        ? "border-warning/30 bg-warning/10 text-warning"
-                        : "border-primary/30 bg-primary/10 text-primary"
-                    }`}
-                  >
-                    {log.action.replace(/_/g, " ")}
-                  </span>
-                </td>
-                <td className="px-3 py-2 text-foreground">{log.target}</td>
-                <td className="px-3 py-2 text-muted-foreground">{log.ip}</td>
-                <td className="px-3 py-2 text-foreground/80">{log.details}</td>
               </tr>
-            ))}
+            ) : (
+              logs.map((log) => (
+                <tr key={log.id} className="border-b border-border/50 row-hover">
+                  <td className="px-3 py-2 text-muted-foreground">
+                    {new Date(log.timestamp).toLocaleString("en-GB")}
+                  </td>
+                  <td className="px-3 py-2">
+                    <span className={log.actor === "system" ? "text-muted-foreground" : "text-foreground"}>
+                      {log.actor}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2">
+                    <span
+                      className={`rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                        log.action.includes("SUSPEND") || log.action.includes("DELETE")
+                          ? "border-destructive/30 bg-destructive/10 text-destructive"
+                          : log.action.includes("UPDATE") || log.action.includes("RESET")
+                          ? "border-warning/30 bg-warning/10 text-warning"
+                          : log.action.includes("LINK") || log.action.includes("VERIFY") || log.action.includes("ACTIVATE")
+                          ? "border-success/30 bg-success/10 text-success"
+                          : "border-primary/30 bg-primary/10 text-primary"
+                      }`}
+                    >
+                      {log.action.replace(/_/g, " ")}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 text-foreground">{log.target}</td>
+                  <td className="px-3 py-2 text-muted-foreground">{log.ip ?? "—"}</td>
+                  <td className="px-3 py-2 text-foreground/80">{log.details}</td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

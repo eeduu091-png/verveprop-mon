@@ -9,6 +9,8 @@ import {
   Brain,
   Server,
   Zap,
+  Settings,
+  ShieldAlert,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ViewKey } from "@/lib/types";
@@ -18,26 +20,36 @@ interface SidebarProps {
   onSelect: (v: ViewKey) => void;
   healthScore: number;
   accountCount: number;
+  isAdmin?: boolean;
+  showSettings?: boolean;
 }
 
 interface NavItem {
-  key: ViewKey;
+  key: ViewKey | "settings";
   label: string;
   Icon: typeof LayoutDashboard;
   badge?: string;
+  adminOnly?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
   { key: "command", label: "Command Center", Icon: LayoutDashboard },
-  { key: "accounts", label: "MT5 Accounts", Icon: Wallet, badge: "4" },
+  { key: "accounts", label: "MT5 Accounts", Icon: Wallet },
   { key: "rules", label: "Rule Engine", Icon: ShieldCheck },
   { key: "journal", label: "Trade Journal", Icon: BookOpen },
   { key: "analytics", label: "Analytics & DNA", Icon: BarChart3 },
   { key: "coach", label: "AI Coach", Icon: Brain },
-  { key: "admin", label: "Admin Portal", Icon: Server },
+  { key: "admin", label: "Admin Portal", Icon: Server, adminOnly: true },
 ];
 
-export function Sidebar({ active, onSelect, healthScore, accountCount }: SidebarProps) {
+export function Sidebar({
+  active,
+  onSelect,
+  healthScore,
+  accountCount,
+  isAdmin,
+  showSettings,
+}: SidebarProps) {
   const healthColor =
     healthScore >= 65 ? "#00ff88" : healthScore >= 45 ? "#ffc107" : "#ff3b30";
 
@@ -106,13 +118,13 @@ export function Sidebar({ active, onSelect, healthScore, accountCount }: Sidebar
           Operations
         </div>
         <ul className="space-y-0.5">
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin).map((item) => {
             const isActive = active === item.key;
             const Icon = item.Icon;
             return (
               <li key={item.key}>
                 <button
-                  onClick={() => onSelect(item.key)}
+                  onClick={() => onSelect(item.key as ViewKey)}
                   className={cn(
                     "group flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left transition-all",
                     isActive
@@ -141,6 +153,13 @@ export function Sidebar({ active, onSelect, healthScore, accountCount }: Sidebar
                       {item.badge}
                     </span>
                   )}
+                  {item.adminOnly && (
+                    <ShieldAlert
+                      size={10}
+                      color={isActive ? "#00e5ff" : "#6b7280"}
+                      className="shrink-0"
+                    />
+                  )}
                 </button>
               </li>
             );
@@ -148,17 +167,38 @@ export function Sidebar({ active, onSelect, healthScore, accountCount }: Sidebar
         </ul>
       </nav>
 
-      {/* Footer */}
-      <div className="border-t border-border p-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-muted text-[11px] font-bold text-foreground">
+      {/* Settings + Footer */}
+      <div className="border-t border-border p-2">
+        {showSettings && (
+          <button
+            onClick={() => onSelect("settings" as ViewKey)}
+            className={cn(
+              "group flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left transition-all",
+              active === ("settings" as ViewKey)
+                ? "bg-primary/10 text-primary glow-border-active"
+                : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+            )}
+          >
+            <Settings
+              size={15}
+              strokeWidth={2}
+              color={active === ("settings" as ViewKey) ? "#00e5ff" : undefined}
+              className="shrink-0"
+            />
+            <span className="flex-1 font-mono text-xs font-medium uppercase tracking-wide">
+              Settings
+            </span>
+          </button>
+        )}
+        <div className="mt-2 flex items-center gap-2.5 rounded-md px-2 py-1.5">
+          <div className="flex h-7 w-7 items-center justify-center rounded-full border border-border bg-muted text-[10px] font-bold text-foreground">
             AC
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate font-mono text-xs font-medium text-foreground">
-              alex.chen
+            <div className="truncate font-mono text-[11px] font-medium text-foreground">
+              {accountCount > 0 ? "alex.chen" : "user"}
             </div>
-            <div className="font-mono text-[10px] text-muted-foreground">
+            <div className="font-mono text-[9px] text-muted-foreground">
               PRO · v1.0.0
             </div>
           </div>

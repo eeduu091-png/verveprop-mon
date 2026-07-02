@@ -1,6 +1,5 @@
 // Verve Trades — Prisma Schema
-// Note: In production, MT5 passwords are AES-256 encrypted before storage.
-// SQLite is used in dev; production should use PostgreSQL with RLS.
+// Note: MT5 passwords are AES-256 encrypted before storage.
 
 generator client {
   provider = "prisma-client-js"
@@ -23,14 +22,19 @@ model User {
   timezone      String   @default("UTC")
   riskTolerance String   @default("MODERATE")
   plan          String   @default("FREE")
-  role          String   @default("USER")
+  role          String   @default("USER") // USER | ADMIN
+  status        String   @default("ACTIVE") // ACTIVE | SUSPENDED | TRIALING
+  lastLoginAt   DateTime?
+  lastLoginIp   String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  accounts      MT5Account[]
-  trades        Trade[]
-  sessions      Session[]
-  auditLogs     AuditLog[]
+  accounts           MT5Account[]
+  trades             Trade[]
+  sessions           Session[]
+  auditLogs          AuditLog[]
+  emailVerifications EmailVerification[]
+  notifications      NotificationPreference?
 }
 
 model Session {
@@ -47,6 +51,17 @@ model Session {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+model EmailVerification {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
 model MT5Account {
   id              String   @id @default(cuid())
   userId          String
@@ -54,7 +69,7 @@ model MT5Account {
   server          String
   broker          String
   passwordCipher  String   // AES-256 encrypted
-  status          String   @default("DISCONNECTED")
+  status          String   @default("SYNCING") // CONNECTED | SYNCING | DELAYED | DISCONNECTED | ERROR
   balance         Float    @default(0)
   equity          Float    @default(0)
   margin          Float    @default(0)
@@ -63,9 +78,10 @@ model MT5Account {
   floatingPL      Float    @default(0)
   currency        String   @default("USD")
   leverage        Int      @default(100)
-  phase           String   @default("PHASE_1")
-  propFirm        String   @default("CUSTOM")
-  startingBalance Float
+  phase           String   @default("PHASE_1") // PHASE_1 | PHASE_2 | FUNDED
+  propFirm        String   @default("CUSTOM") // FTMO | 5ERS | FUNDING_PIPS | MYFOREX_FUNDS | CUSTOM
+  startingBalance Float    @default(10000)
+  ruleSetId       String?  // references PropRuleSet.id
   connectedAt     DateTime?
   lastTickAt      DateTime?
   createdAt       DateTime @default(now())
@@ -73,6 +89,9 @@ model MT5Account {
 
   user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   trades Trade[]
+
+  @@index([userId])
+  @@index([status])
 }
 
 model Trade {
@@ -96,9 +115,9 @@ model Trade {
   durationMin Int      @default(0)
   status      String   @default("OPEN")
   strategy    String?
-  tags        String   @default("[]") // JSON array as string
+  tags        String   @default("[]")
   emotions    String?
-  mistakes    String   @default("[]") // JSON array as string
+  mistakes    String   @default("[]")
   notes       String?
   screenshot  String?
   createdAt   DateTime @default(now())
@@ -112,36 +131,54 @@ model Trade {
 }
 
 model PropRuleSet {
-  id        String @id
-  name      String
-  firm      String
-  configJson String // Full rule config as JSON
-  isGlobal  Boolean @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id         String   @id @default(cuid())
+  name       String
+  firm       String
+  configJson String
+  isGlobal   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model NotificationPreference {
+  id                String  @id @default(cuid())
+  userId            String  @unique
+  dailyLoss80       Boolean @default(true)
+  ruleViolation     Boolean @default(true)
+  profitTarget      Boolean @default(true)
+  mt5Disconnect     Boolean @default(true)
+  highImpactNews    Boolean @default(true)
+  emailChannel      Boolean @default(true)
+  pushChannel       Boolean @default(true)
+  inAppChannel      Boolean @default(true)
+  morningBriefing   Boolean @default(true)
+  eveningBriefing   Boolean @default(true)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model AuditLog {
-  id        String   @id @default(cuid())
-  actorId   String?
+  id         String   @id @default(cuid())
+  actorId    String?
   actorEmail String
-  action    String
-  target    String
-  ip        String?
-  details   String
-  timestamp DateTime @default(now())
+  action     String
+  target     String
+  ip         String?
+  details    String
+  timestamp  DateTime @default(now())
 
   user User? @relation(fields: [actorId], references: [id])
 }
 
 model MT5BridgeWorker {
-  id             String  @id
+  id             String   @id @default(cuid())
+  name           String
   region         String
-  status         String  @default("HEALTHY")
-  connections    Int     @default(0)
-  maxConnections Int     @default(1000)
-  cpuPct         Float   @default(0)
-  memPct         Float   @default(0)
-  uptimeHrs      Float   @default(0)
+  status         String   @default("HEALTHY")
+  connections    Int      @default(0)
+  maxConnections Int      @default(1000)
+  cpuPct         Float    @default(0)
+  memPct         Float    @default(0)
+  uptimeHrs      Float    @default(0)
   lastHeartbeat  DateTime @default(now())
 }
