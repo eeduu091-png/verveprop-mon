@@ -151,17 +151,21 @@ export default function Home() {
   const primaryAccount =
     accounts.find((a) => a.status === "CONNECTED") ?? accounts[0] ?? null;
 
-  // Use first global template if no account
+  // Use rule template matching the account's ruleSetId (if set). If no rule profile
+  // is attached, we show no rule evaluations (real empty state) rather than fake ones.
   const activeRuleSet =
-    PROP_RULE_TEMPLATES.find((t) => t.firm === primaryAccount?.propFirm) ??
-    PROP_RULE_TEMPLATES[0];
+    PROP_RULE_TEMPLATES.find((t) => t.id === primaryAccount?.ruleSetId) ??
+    (primaryAccount?.ruleSetId
+      ? PROP_RULE_TEMPLATES.find((t) => t.firm === primaryAccount.propFirm)
+      : null) ??
+    null;
 
-  const ruleEvals = primaryAccount
-    ? evaluateRules(primaryAccount, activeRuleSet, -2840, 8, 34)
+  const ruleEvals = primaryAccount && activeRuleSet
+    ? evaluateRules(primaryAccount, activeRuleSet, 0, 0, 0)
     : [];
 
-  const healthScore = computeHealthScore(ruleEvals);
-  const overallState = overallRiskState(ruleEvals);
+  const healthScore = ruleEvals.length > 0 ? computeHealthScore(ruleEvals) : 100;
+  const overallState = ruleEvals.length > 0 ? overallRiskState(ruleEvals) : "SAFE";
 
   // Onboarding or empty state when no accounts (admin skips this)
   if (
@@ -289,9 +293,9 @@ export default function Home() {
               ruleEvals={ruleEvals}
               healthScore={healthScore}
               overallState={overallState}
-              activity={MOCK_ACTIVITY}
-              tradingDaysCompleted={8}
-              passProbability={72}
+              activity={[]}
+              tradingDaysCompleted={0}
+              passProbability={ruleEvals.length > 0 ? 50 : 0}
             />
           )}
           {effectiveView === "accounts" && (
@@ -302,9 +306,9 @@ export default function Home() {
             }} />
           )}
           {effectiveView === "rules" && (
-            <RulesView ruleEvals={ruleEvals} activeRuleSet={activeRuleSet} />
+            <RulesView ruleEvals={ruleEvals} activeRuleSet={activeRuleSet ?? PROP_RULE_TEMPLATES[0]} />
           )}
-          {effectiveView === "journal" && <JournalView trades={MOCK_TRADES} />}
+          {effectiveView === "journal" && <JournalView trades={[]} />}
           {effectiveView === "analytics" && <AnalyticsView />}
           {effectiveView === "coach" && <CoachView />}
           {effectiveView === "admin" && isAdmin && <AdminView />}
@@ -335,6 +339,7 @@ function transformAccount(a: Record<string, unknown>): MT5Account {
     phase: a.phase as MT5Account["phase"],
     propFirm: a.propFirm as MT5Account["propFirm"],
     startingBalance: a.startingBalance as number,
+    ruleSetId: (a.ruleSetId as string | null | undefined) ?? null,
     connectedAt: a.connectedAt as string,
     lastTickAt: a.lastTickAt as string,
     openPositions: 0,

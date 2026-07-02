@@ -14,6 +14,7 @@ import {
   Info,
   Zap,
   Activity as ActivityIcon,
+  Inbox,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { HealthScore } from "../HealthScore";
@@ -27,7 +28,6 @@ import type {
   ActivityEvent,
   RiskState,
 } from "@/lib/types";
-import { EQUITY_CURVE } from "@/lib/mock-data";
 
 interface DashboardViewProps {
   account: MT5Account;
@@ -54,8 +54,16 @@ export function DashboardView({
   const daysEval = ruleEvals.find((e) => e.ruleId === "days");
   const consistencyEval = ruleEvals.find((e) => e.ruleId === "consistency");
 
-  const equitySparkData = EQUITY_CURVE.map((d) => d.equity);
+  // Build a minimal equity sparkline from the account's current equity.
+  // In production this would come from historical ticks streamed by the external MT5 worker.
+  // For a freshly-linked account with no history yet, we show a flat line at the starting balance.
+  const hasRealEquityHistory = account.equity !== account.startingBalance;
+  const equitySparkData = hasRealEquityHistory
+    ? [account.startingBalance, account.balance, account.equity]
+    : [account.startingBalance, account.startingBalance, account.startingBalance];
   const plColor = account.floatingPL >= 0 ? "#00ff88" : "#ff3b30";
+  const hasActivity = activity.length > 0;
+  const hasOpenPositions = account.openPositions > 0;
 
   // Top decision banner
   const decisionTitle =
@@ -266,7 +274,7 @@ export function DashboardView({
         <div className="col-span-12 md:col-span-5 rounded-lg border border-border bg-card p-4">
           <div className="mb-3 flex items-center justify-between">
             <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-              Equity Curve · 60h
+              Equity Curve
             </span>
             <div className="flex items-center gap-2">
               <span className="font-mono text-[10px] text-muted-foreground">
@@ -278,14 +286,26 @@ export function DashboardView({
             </div>
           </div>
           <div className="h-32 w-full">
-            <Sparkline
-              data={equitySparkData}
-              width={420}
-              height={120}
-              color="#00e5ff"
-              fill
-              strokeWidth={2}
-            />
+            {hasRealEquityHistory ? (
+              <Sparkline
+                data={equitySparkData}
+                width={420}
+                height={120}
+                color="#00e5ff"
+                fill
+                strokeWidth={2}
+              />
+            ) : (
+              <div className="flex h-full flex-col items-center justify-center gap-1.5 text-center">
+                <ActivityIcon size={20} className="text-muted-foreground/60" />
+                <div className="font-mono text-[10px] text-muted-foreground">
+                  No equity history yet
+                </div>
+                <div className="font-mono text-[9px] text-muted-foreground/70">
+                  Chart populates as the MT5 worker streams ticks
+                </div>
+              </div>
+            )}
           </div>
           <div className="mt-2 grid grid-cols-3 gap-2 border-t border-border pt-2">
             <Stat
@@ -309,47 +329,51 @@ export function DashboardView({
             <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
               Live Exposure
             </span>
-            <ActivityIcon size={12} color="#00ff88" className="blink-soft" />
-          </div>
-          <div className="space-y-2.5">
-            <ExposureBar
-              symbol="EURUSD"
-              direction="BUY"
-              volume={0.3}
-              pl={284.5}
-            />
-            <ExposureBar
-              symbol="XAUUSD"
-              direction="SELL"
-              volume={0.5}
-              pl={-112.3}
-            />
-            <ExposureBar
-              symbol="GBPJPY"
-              direction="BUY"
-              volume={0.2}
-              pl={48.7}
-            />
-            <ExposureBar
-              symbol="US30"
-              direction="SELL"
-              volume={0.4}
-              pl={624.1}
+            <ActivityIcon
+              size={12}
+              color={hasOpenPositions ? "#00ff88" : "#6b7280"}
+              className={hasOpenPositions ? "blink-soft" : ""}
             />
           </div>
-          <div className="mt-3 border-t border-border pt-2">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                Correlated Risk
-              </span>
-              <span className="font-mono text-[10px] font-bold text-warning">
-                MODERATE
-              </span>
+          {hasOpenPositions ? (
+            <>
+              <div className="space-y-2.5">
+                <ExposureBar
+                  symbol="—"
+                  direction="BUY"
+                  volume={0}
+                  pl={account.floatingPL}
+                />
+              </div>
+              <div className="mt-3 border-t border-border pt-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                    Floating P/L
+                  </span>
+                  <span
+                    className="font-mono text-[10px] font-bold"
+                    style={{ color: plColor }}
+                  >
+                    {account.floatingPL >= 0 ? "+" : ""}
+                    {account.floatingPL.toLocaleString("en-US", { maximumFractionDigits: 0 })}
+                  </span>
+                </div>
+                <div className="mt-1 font-mono text-[10px] text-muted-foreground">
+                  {account.openPositions} open position{account.openPositions === 1 ? "" : "s"}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="flex h-32 flex-col items-center justify-center gap-1.5 text-center">
+              <Inbox size={20} className="text-muted-foreground/60" />
+              <div className="font-mono text-[10px] text-muted-foreground">
+                No open positions
+              </div>
+              <div className="font-mono text-[9px] text-muted-foreground/70">
+                Flat exposure — full margin available
+              </div>
             </div>
-            <div className="mt-1 font-mono text-[10px] text-muted-foreground">
-              USD-pair cluster: 62% of exposure
-            </div>
-          </div>
+          )}
         </div>
       </div>
 
@@ -367,9 +391,21 @@ export function DashboardView({
             </span>
           </div>
           <div className="max-h-72 space-y-1 overflow-y-auto scroll-technical">
-            {activity.map((evt, idx) => (
-              <ActivityRow key={evt.id} event={evt} index={idx} />
-            ))}
+            {hasActivity ? (
+              activity.map((evt, idx) => (
+                <ActivityRow key={evt.id} event={evt} index={idx} />
+              ))
+            ) : (
+              <div className="flex h-40 flex-col items-center justify-center gap-2 text-center">
+                <Inbox size={24} className="text-muted-foreground/60" />
+                <div className="font-mono text-[11px] text-muted-foreground">
+                  No activity yet
+                </div>
+                <div className="font-mono text-[10px] text-muted-foreground/70">
+                  Trade executions, rule warnings, and system events will appear here in real-time
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -380,14 +416,27 @@ export function DashboardView({
               Rule Status Matrix
             </span>
             <span className="font-mono text-[10px] text-muted-foreground">
-              {ruleEvals.filter((e) => e.state === "SAFE").length} safe /{" "}
-              {ruleEvals.length} total
+              {ruleEvals.length > 0
+                ? `${ruleEvals.filter((e) => e.state === "SAFE").length} safe / ${ruleEvals.length} total`
+                : "No rules configured"}
             </span>
           </div>
           <div className="space-y-1.5">
-            {ruleEvals.map((e) => (
-              <RuleStatusRow key={e.ruleId} eval_={e} />
-            ))}
+            {ruleEvals.length > 0 ? (
+              ruleEvals.map((e) => (
+                <RuleStatusRow key={e.ruleId} eval_={e} />
+              ))
+            ) : (
+              <div className="flex h-32 flex-col items-center justify-center gap-2 text-center">
+                <Target size={20} className="text-muted-foreground/60" />
+                <div className="font-mono text-[11px] text-muted-foreground">
+                  No rule profile attached
+                </div>
+                <div className="font-mono text-[10px] text-muted-foreground/70">
+                  Visit the Rule Engine to attach a rule profile to this account
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

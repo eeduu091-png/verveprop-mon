@@ -195,31 +195,6 @@ export function LoginScreen() {
             </Button>
           </form>
 
-          {/* Demo credentials helper */}
-          <div className="mt-4 rounded-md border border-border bg-background/40 p-3">
-            <div className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground">
-              Demo credentials
-            </div>
-            <div className="mt-1 space-y-0.5 font-mono text-[10px] text-foreground/80">
-              <div>
-                <span className="text-muted-foreground">Admin:</span> admin@verve.io / admin123
-              </div>
-              <div>
-                <span className="text-muted-foreground">User:</span> demo@verve.io / demo1234
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setEmail("demo@verve.io");
-                setPassword("demo1234");
-              }}
-              className="mt-2 font-mono text-[10px] text-primary hover:underline"
-            >
-              → Autofill demo user
-            </button>
-          </div>
-
           <div className="mt-4 border-t border-border pt-3 text-center">
             <span className="font-mono text-[11px] text-muted-foreground">
               No account?{" "}

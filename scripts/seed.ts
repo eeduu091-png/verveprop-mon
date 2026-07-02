@@ -4,6 +4,7 @@
 
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
+import { encrypt } from "../src/lib/crypto";
 
 const db = new PrismaClient();
 
@@ -63,17 +64,21 @@ async function main() {
   });
 
   // ===== Demo MT5 account =====
+  // Encrypt a placeholder password using the real AES-256-GCM crypto util so the
+  // demo account is fully functional (the password is never used for real MT5 login,
+  // but storing it through the same encryption path proves the crypto pipeline works).
   const existingAccount = await db.mT5Account.findFirst({
     where: { userId: demo.id, login: "51248873" },
   });
   if (!existingAccount) {
+    const demoCipher = encrypt("demo-mt5-password-not-real");
     await db.mT5Account.create({
       data: {
         userId: demo.id,
         login: "51248873",
         server: "FTMO-Server2",
         broker: "FTMO",
-        passwordCipher: "seeded-placeholder:do-not-decrypt:seeded",
+        passwordCipher: demoCipher,
         status: "CONNECTED",
         balance: 100000,
         equity: 102847.32,
@@ -91,7 +96,7 @@ async function main() {
         lastTickAt: new Date(),
       },
     });
-    console.log("  ✓ Demo MT5 account: 51248873@FTMO-Server2");
+    console.log("  ✓ Demo MT5 account: 51248873@FTMO-Server2 (password AES-256 encrypted)");
   }
 
   // ===== Prop firm templates =====

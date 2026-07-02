@@ -26,18 +26,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-const PROP_FIRMS = [
-  { value: "FTMO", label: "FTMO", broker: "FTMO" },
-  { value: "5ERS", label: "The 5ers", broker: "The 5ers" },
-  { value: "FUNDING_PIPS", label: "Funding Pips", broker: "Funding Pips" },
-  { value: "MYFOREX_FUNDS", label: "MyForexFunds", broker: "MyForexFunds" },
-  { value: "CUSTOM", label: "Personal Account", broker: "Personal" },
-];
-
 const PHASES = [
   { value: "PHASE_1", label: "Phase 1 (Challenge)" },
   { value: "PHASE_2", label: "Phase 2 (Verification)" },
   { value: "FUNDED", label: "Funded" },
+  { value: "PERSONAL", label: "Personal Account" },
 ];
 
 export function OnboardingScreen() {
@@ -52,31 +45,16 @@ export function OnboardingScreen() {
     login: "",
     password: "",
     server: "",
-    broker: "FTMO",
-    propFirm: "FTMO",
+    broker: "",
     phase: "PHASE_1",
-    startingBalance: "100000",
+    startingBalance: "10000",
     leverage: "100",
     currency: "USD",
-    ruleSetId: "tpl-ftmo-100k",
+    ruleSetId: "",
   });
 
   function update(k: keyof typeof form, v: string) {
     setForm((f) => ({ ...f, [k]: v }));
-    // Auto-pick ruleSetId based on firm
-    if (k === "propFirm") {
-      const mapping: Record<string, string> = {
-        FTMO: "tpl-ftmo-100k",
-        "5ERS": "tpl-5ers-50k",
-        FUNDING_PIPS: "tpl-fundingpips-25k",
-      };
-      if (mapping[v]) setForm((f) => ({ ...f, ruleSetId: mapping[v] }));
-    }
-    // Auto-fill broker when firm changes
-    if (k === "propFirm") {
-      const firm = PROP_FIRMS.find((p) => p.value === v);
-      if (firm) setForm((f) => ({ ...f, broker: firm.broker }));
-    }
   }
 
   async function handleLink(e: React.FormEvent) {
@@ -92,13 +70,13 @@ export function OnboardingScreen() {
           login: form.login,
           password: form.password,
           server: form.server,
-          broker: form.broker,
-          propFirm: form.propFirm,
+          broker: form.broker || "Custom Broker",
+          propFirm: "CUSTOM",
           phase: form.phase,
-          startingBalance: parseFloat(form.startingBalance),
-          leverage: parseInt(form.leverage),
+          startingBalance: parseFloat(form.startingBalance) || 10000,
+          leverage: parseInt(form.leverage) || 100,
           currency: form.currency,
-          ruleSetId: form.ruleSetId,
+          ruleSetId: form.ruleSetId || null,
         }),
       });
       const data = await res.json();
@@ -135,7 +113,7 @@ export function OnboardingScreen() {
                 Welcome to Verve Trades
               </h1>
               <p className="font-mono text-[10px] text-muted-foreground">
-                Let's set up your trading command center
+                Let&apos;s set up your trading command center
               </p>
             </div>
           </div>
@@ -157,13 +135,13 @@ export function OnboardingScreen() {
               className="py-4"
             >
               <h2 className="font-mono text-sm font-bold text-foreground">
-                You're 60 seconds away from your command center
+                You&apos;re 60 seconds away from your command center
               </h2>
               <p className="mt-2 font-mono text-[11px] leading-relaxed text-muted-foreground">
-                To start monitoring your prop firm challenge in real-time, you'll
-                connect your first MetaTrader 5 account. Verve Trades uses an
-                external persistent worker (per SRS §2.1) to maintain the MT5
-                connection and stream live data to this dashboard.
+                Connect any MetaTrader 5 account — funded prop firm challenges,
+                personal accounts, or live broker accounts. Verve Trades works
+                with any MT5 broker. You bring the credentials, we bring the
+                risk engine.
               </p>
 
               <div className="mt-4 space-y-2">
@@ -178,6 +156,10 @@ export function OnboardingScreen() {
                 <Bullet
                   icon={<Server size={12} color="#00ff88" />}
                   text="Disconnect anytime — credentials are purged from our workers"
+                />
+                <Bullet
+                  icon={<User size={12} color="#00ff88" />}
+                  text="Works with any MT5 broker — FTMO, 5ers, IC Markets, Pepperstone, and thousands more"
                 />
               </div>
 
@@ -218,7 +200,7 @@ export function OnboardingScreen() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                      MT5 Login
+                      MT5 Login <span className="text-destructive">*</span>
                     </Label>
                     <div className="relative">
                       <User size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -226,14 +208,14 @@ export function OnboardingScreen() {
                         required
                         value={form.login}
                         onChange={(e) => update("login", e.target.value)}
-                        placeholder="51248873"
+                        placeholder="e.g. 51248873"
                         className="bg-background pl-8 font-mono text-sm"
                       />
                     </div>
                   </div>
                   <div className="space-y-1.5">
                     <Label className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                      Password
+                      Password <span className="text-destructive">*</span>
                     </Label>
                     <div className="relative">
                       <Lock size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -249,7 +231,7 @@ export function OnboardingScreen() {
                   </div>
                   <div className="space-y-1.5">
                     <Label className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                      Server Name
+                      Server Name <span className="text-destructive">*</span>
                     </Label>
                     <div className="relative">
                       <Server size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -257,7 +239,7 @@ export function OnboardingScreen() {
                         required
                         value={form.server}
                         onChange={(e) => update("server", e.target.value)}
-                        placeholder="FTMO-Server2"
+                        placeholder="e.g. FTMO-Server2, ICMarketsSC-Live17"
                         className="bg-background pl-8 font-mono text-sm"
                       />
                     </div>
@@ -269,30 +251,16 @@ export function OnboardingScreen() {
                     <Input
                       value={form.broker}
                       onChange={(e) => update("broker", e.target.value)}
-                      placeholder="FTMO"
+                      placeholder="e.g. FTMO, IC Markets, Pepperstone"
                       className="bg-background font-mono text-sm"
                     />
+                    <p className="font-mono text-[9px] text-muted-foreground">
+                      Any MT5 broker is supported. Free-text input.
+                    </p>
                   </div>
                   <div className="space-y-1.5">
                     <Label className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                      Prop Firm
-                    </Label>
-                    <Select value={form.propFirm} onValueChange={(v) => update("propFirm", v)}>
-                      <SelectTrigger className="bg-background border-border font-mono text-sm">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="bg-popover border-border font-mono text-sm">
-                        {PROP_FIRMS.map((p) => (
-                          <SelectItem key={p.value} value={p.value}>
-                            {p.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                      Challenge Phase
+                      Account Type
                     </Label>
                     <Select value={form.phase} onValueChange={(v) => update("phase", v)}>
                       <SelectTrigger className="bg-background border-border font-mono text-sm">
@@ -309,13 +277,35 @@ export function OnboardingScreen() {
                   </div>
                   <div className="space-y-1.5">
                     <Label className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                      Rule Profile (optional)
+                    </Label>
+                    <Select
+                      value={form.ruleSetId || "__custom__"}
+                      onValueChange={(v) => update("ruleSetId", v === "__custom__" ? "" : v)}
+                    >
+                      <SelectTrigger className="bg-background border-border font-mono text-sm">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="bg-popover border-border font-mono text-sm">
+                        <SelectItem value="__custom__">Custom — I&apos;ll configure rules manually</SelectItem>
+                        <SelectItem value="tpl-ftmo-100k">FTMO-style (5% daily / 10% max)</SelectItem>
+                        <SelectItem value="tpl-5ers-50k">5ers-style ($1000 daily / $2500 max)</SelectItem>
+                        <SelectItem value="tpl-fundingpips-25k">Funding Pips-style (5% daily / 8% max)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="font-mono text-[9px] text-muted-foreground">
+                      Pick a template or start with custom rules.
+                    </p>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                       Starting Balance
                     </Label>
                     <Input
                       type="number"
                       value={form.startingBalance}
                       onChange={(e) => update("startingBalance", e.target.value)}
-                      placeholder="100000"
+                      placeholder="10000"
                       className="bg-background font-mono text-sm"
                     />
                   </div>
@@ -328,11 +318,14 @@ export function OnboardingScreen() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="bg-popover border-border font-mono text-sm">
+                        <SelectItem value="1">1:1</SelectItem>
+                        <SelectItem value="10">1:10</SelectItem>
                         <SelectItem value="30">1:30</SelectItem>
                         <SelectItem value="50">1:50</SelectItem>
                         <SelectItem value="100">1:100</SelectItem>
                         <SelectItem value="200">1:200</SelectItem>
                         <SelectItem value="500">1:500</SelectItem>
+                        <SelectItem value="1000">1:1000</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>

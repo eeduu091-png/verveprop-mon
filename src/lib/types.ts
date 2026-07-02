@@ -43,6 +43,7 @@ export interface MT5Account {
   phase: ChallengePhase;
   propFirm: PropFirmTemplate;
   startingBalance: number;
+  ruleSetId?: string | null;
   connectedAt: string;
   lastTickAt: string;
   openPositions: number;

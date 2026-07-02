@@ -174,11 +174,11 @@ export function VerifyEmailScreen() {
                 </Button>
               </div>
 
-              <div className="mt-4 rounded-md border border-warning/20 bg-warning/5 p-2.5">
-                <div className="font-mono text-[10px] leading-relaxed text-warning/90">
-                  Demo mode: The verification token was returned in the registration
-                  response and pre-filled here. In production, this would be sent
-                  via Resend/SendGrid transactional email.
+              <div className="mt-4 rounded-md border border-border bg-background/40 p-2.5">
+                <div className="font-mono text-[10px] leading-relaxed text-muted-foreground">
+                  Check your inbox for an email from Verve Trades. The token is
+                  valid for 24 hours. Click the link in the email or paste the
+                  token above to verify.
                 </div>
               </div>
             </>

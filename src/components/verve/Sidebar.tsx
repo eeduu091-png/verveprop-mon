@@ -12,6 +12,7 @@ import {
   Settings,
   ShieldAlert,
 } from "lucide-react";
+import { useSession } from "next-auth/react";
 import { cn } from "@/lib/utils";
 import type { ViewKey } from "@/lib/types";
 
@@ -50,8 +51,20 @@ export function Sidebar({
   isAdmin,
   showSettings,
 }: SidebarProps) {
+  const { data: session } = useSession();
   const healthColor =
     healthScore >= 65 ? "#00ff88" : healthScore >= 45 ? "#ffc107" : "#ff3b30";
+
+  // Real user identity from session
+  const userName = session?.user?.name ?? session?.user?.email?.split("@")[0] ?? "User";
+  const userEmail = session?.user?.email ?? "";
+  const userInitials = userName
+    .split(/[\s@.]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((s) => s[0]?.toUpperCase())
+    .join("");
+  const userPlan = (session?.user?.plan ?? "FREE").toString();
 
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-sidebar">
@@ -192,14 +205,14 @@ export function Sidebar({
         )}
         <div className="mt-2 flex items-center gap-2.5 rounded-md px-2 py-1.5">
           <div className="flex h-7 w-7 items-center justify-center rounded-full border border-border bg-muted text-[10px] font-bold text-foreground">
-            AC
+            {userInitials || "U"}
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate font-mono text-[11px] font-medium text-foreground">
-              {accountCount > 0 ? "alex.chen" : "user"}
+              {userName}
             </div>
-            <div className="font-mono text-[9px] text-muted-foreground">
-              PRO · v1.0.0
+            <div className="truncate font-mono text-[9px] text-muted-foreground">
+              {userPlan} · {userEmail}
             </div>
           </div>
         </div>

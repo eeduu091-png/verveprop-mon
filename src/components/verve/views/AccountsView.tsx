@@ -371,10 +371,10 @@ function LinkAccountDialog({
     password: "",
     server: "",
     broker: "",
-    propFirm: "FTMO",
     phase: "PHASE_1",
-    startingBalance: "100000",
+    startingBalance: "10000",
     leverage: "100",
+    ruleSetId: "",
   });
 
   async function handleSubmit(e: React.FormEvent) {
@@ -389,11 +389,12 @@ function LinkAccountDialog({
           login: form.login,
           password: form.password,
           server: form.server,
-          broker: form.broker || form.propFirm,
-          propFirm: form.propFirm,
+          broker: form.broker || "Custom Broker",
+          propFirm: "CUSTOM",
           phase: form.phase,
-          startingBalance: parseFloat(form.startingBalance),
-          leverage: parseInt(form.leverage),
+          startingBalance: parseFloat(form.startingBalance) || 10000,
+          leverage: parseInt(form.leverage) || 100,
+          ruleSetId: form.ruleSetId || null,
         }),
       });
       const data = await res.json();
@@ -404,8 +405,9 @@ function LinkAccountDialog({
       }
       setForm({
         login: "", password: "", server: "", broker: "",
-        propFirm: "FTMO", phase: "PHASE_1",
-        startingBalance: "100000", leverage: "100",
+        phase: "PHASE_1",
+        startingBalance: "10000", leverage: "100",
+        ruleSetId: "",
       });
       setLoading(false);
       onOpenChange(false);
@@ -448,19 +450,19 @@ function LinkAccountDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="font-mono text-[10px] uppercase tracking-wider">
-                MT5 Login
+                MT5 Login <span className="text-destructive">*</span>
               </Label>
               <Input
                 required
                 value={form.login}
                 onChange={(e) => setForm({ ...form, login: e.target.value })}
-                placeholder="51248873"
+                placeholder="e.g. 51248873"
                 className="bg-background border-border font-mono text-sm"
               />
             </div>
             <div className="space-y-1.5">
               <Label className="font-mono text-[10px] uppercase tracking-wider">
-                Password
+                Password <span className="text-destructive">*</span>
               </Label>
               <Input
                 type="password"
@@ -473,13 +475,13 @@ function LinkAccountDialog({
             </div>
             <div className="space-y-1.5">
               <Label className="font-mono text-[10px] uppercase tracking-wider">
-                Server Name
+                Server Name <span className="text-destructive">*</span>
               </Label>
               <Input
                 required
                 value={form.server}
                 onChange={(e) => setForm({ ...form, server: e.target.value })}
-                placeholder="FTMO-Server2"
+                placeholder="e.g. FTMO-Server2"
                 className="bg-background border-border font-mono text-sm"
               />
             </div>
@@ -490,30 +492,13 @@ function LinkAccountDialog({
               <Input
                 value={form.broker}
                 onChange={(e) => setForm({ ...form, broker: e.target.value })}
-                placeholder="FTMO"
+                placeholder="Any MT5 broker (free text)"
                 className="bg-background border-border font-mono text-sm"
               />
             </div>
             <div className="space-y-1.5">
               <Label className="font-mono text-[10px] uppercase tracking-wider">
-                Prop Firm
-              </Label>
-              <Select value={form.propFirm} onValueChange={(v) => setForm({ ...form, propFirm: v })}>
-                <SelectTrigger className="bg-background border-border font-mono text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="FTMO">FTMO</SelectItem>
-                  <SelectItem value="5ERS">The 5ers</SelectItem>
-                  <SelectItem value="FUNDING_PIPS">Funding Pips</SelectItem>
-                  <SelectItem value="MYFOREX_FUNDS">MyForexFunds</SelectItem>
-                  <SelectItem value="CUSTOM">Personal Account</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="font-mono text-[10px] uppercase tracking-wider">
-                Phase
+                Account Type
               </Label>
               <Select value={form.phase} onValueChange={(v) => setForm({ ...form, phase: v })}>
                 <SelectTrigger className="bg-background border-border font-mono text-sm">
@@ -523,6 +508,26 @@ function LinkAccountDialog({
                   <SelectItem value="PHASE_1">Phase 1 (Challenge)</SelectItem>
                   <SelectItem value="PHASE_2">Phase 2 (Verification)</SelectItem>
                   <SelectItem value="FUNDED">Funded</SelectItem>
+                  <SelectItem value="PERSONAL">Personal Account</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="font-mono text-[10px] uppercase tracking-wider">
+                Rule Profile (optional)
+              </Label>
+              <Select
+                value={form.ruleSetId || "__custom__"}
+                onValueChange={(v) => setForm({ ...form, ruleSetId: v === "__custom__" ? "" : v })}
+              >
+                <SelectTrigger className="bg-background border-border font-mono text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__custom__">Custom — configure manually</SelectItem>
+                  <SelectItem value="tpl-ftmo-100k">FTMO-style (5%/10%)</SelectItem>
+                  <SelectItem value="tpl-5ers-50k">5ers-style ($1000/$2500)</SelectItem>
+                  <SelectItem value="tpl-fundingpips-25k">Funding Pips-style (5%/8%)</SelectItem>
                 </SelectContent>
               </Select>
             </div>

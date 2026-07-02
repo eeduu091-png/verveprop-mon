@@ -393,13 +393,42 @@ function UsersPanel({
 // MT5 BRIDGE WORKERS
 // =============================================================
 function WorkersPanel({ workers }: { workers: MT5Worker[] }) {
+  if (workers.length === 0) {
+    return (
+      <div className="space-y-3">
+        <div className="grid grid-cols-4 gap-2">
+          <StatTile label="Total Workers" value="0" icon={<Server size={12} />} color="#00e5ff" />
+          <StatTile label="Healthy" value="0" icon={<Activity size={12} />} color="#00ff88" />
+          <StatTile label="Active Connections" value="0" icon={<Users size={12} />} color="#a78bfa" />
+          <StatTile label="Avg CPU" value="—" icon={<Cpu size={12} />} color="#ffc107" />
+        </div>
+
+        <div className="rounded-lg border border-dashed border-border bg-card/50 p-12 text-center">
+          <Server size={32} className="mx-auto text-muted-foreground" />
+          <h3 className="mt-3 font-mono text-sm font-bold text-foreground">
+            No MT5 bridge workers registered
+          </h3>
+          <p className="mt-1 mx-auto max-w-md font-mono text-[11px] text-muted-foreground">
+            External persistent workers (Render / Railway / Fly.io) maintain MT5
+            connections and stream live data to this Vercel-hosted frontend.
+            Register a worker via the MT5 Bridge API to begin monitoring.
+          </p>
+          <div className="mt-4 mx-auto max-w-md rounded-md border border-border bg-background/40 p-3 text-left font-mono text-[10px] text-muted-foreground">
+            <div className="font-bold text-foreground mb-1">Worker registration</div>
+            <div>Each worker should POST heartbeats to <code className="text-primary">/api/admin/workers</code> with its region, connection count, CPU, and memory metrics. Workers that miss heartbeats for 60s are marked OFFLINE.</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-4 gap-2">
         <StatTile label="Total Workers" value={workers.length.toString()} icon={<Server size={12} />} color="#00e5ff" />
         <StatTile label="Healthy" value={workers.filter(w => w.status === "HEALTHY").length.toString()} icon={<Activity size={12} />} color="#00ff88" />
         <StatTile label="Active Connections" value={workers.reduce((s, w) => s + w.connections, 0).toString()} icon={<Users size={12} />} color="#a78bfa" />
-        <StatTile label="Avg CPU" value={`${Math.round(workers.reduce((s, w) => s + w.cpuPct, 0) / Math.max(workers.length, 1))}%`} icon={<Cpu size={12} />} color="#ffc107" />
+        <StatTile label="Avg CPU" value={`${Math.round(workers.reduce((s, w) => s + w.cpuPct, 0) / workers.length)}%`} icon={<Cpu size={12} />} color="#ffc107" />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -560,12 +589,13 @@ function BillingPanel() {
 
       <div className="rounded-lg border border-border bg-card p-3">
         <div className="mb-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-          Stripe Integration Status
+          Stripe Integration
         </div>
-        <div className="flex items-center gap-2 rounded border border-warning/30 bg-warning/5 p-2">
-          <Activity size={12} color="#ffc107" />
-          <span className="font-mono text-[10px] text-warning/90">
-            Stripe keys not configured. Set STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET in .env to enable live billing.
+        <div className="flex items-center gap-2 rounded border border-border bg-background/40 p-2">
+          <CreditCard size={12} color="#00e5ff" />
+          <span className="font-mono text-[10px] text-muted-foreground">
+            Stripe Checkout, Webhooks, and Invoicing are wired to <code className="text-primary">/api/stripe/*</code>.
+            Set <code className="text-primary">STRIPE_SECRET_KEY</code> and <code className="text-primary">STRIPE_WEBHOOK_SECRET</code> in production env to enable live payments.
           </span>
         </div>
       </div>
