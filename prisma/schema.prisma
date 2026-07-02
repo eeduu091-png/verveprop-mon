@@ -1,0 +1,147 @@
+// Verve Trades — Prisma Schema
+// Note: In production, MT5 passwords are AES-256 encrypted before storage.
+// SQLite is used in dev; production should use PostgreSQL with RLS.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String?
+  passwordHash  String?
+  totpSecret    String?
+  totpEnabled   Boolean  @default(false)
+  emailVerified Boolean  @default(false)
+  baseCurrency  String   @default("USD")
+  timezone      String   @default("UTC")
+  riskTolerance String   @default("MODERATE")
+  plan          String   @default("FREE")
+  role          String   @default("USER")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  accounts      MT5Account[]
+  trades        Trade[]
+  sessions      Session[]
+  auditLogs     AuditLog[]
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  userAgent    String?
+  ip           String?
+  deviceName   String?
+  active       Boolean  @default(true)
+  lastActiveAt DateTime @default(now())
+  createdAt    DateTime @default(now())
+  revokedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model MT5Account {
+  id              String   @id @default(cuid())
+  userId          String
+  login           String
+  server          String
+  broker          String
+  passwordCipher  String   // AES-256 encrypted
+  status          String   @default("DISCONNECTED")
+  balance         Float    @default(0)
+  equity          Float    @default(0)
+  margin          Float    @default(0)
+  freeMargin      Float    @default(0)
+  marginLevel     Float    @default(0)
+  floatingPL      Float    @default(0)
+  currency        String   @default("USD")
+  leverage        Int      @default(100)
+  phase           String   @default("PHASE_1")
+  propFirm        String   @default("CUSTOM")
+  startingBalance Float
+  connectedAt     DateTime?
+  lastTickAt      DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trades Trade[]
+}
+
+model Trade {
+  id          String   @id @default(cuid())
+  ticket      String
+  accountId   String
+  userId      String
+  symbol      String
+  direction   String
+  volume      Float
+  entryPrice  Float
+  exitPrice   Float?
+  openTime    DateTime
+  closeTime   DateTime?
+  commission  Float    @default(0)
+  swap        Float    @default(0)
+  netPL       Float    @default(0)
+  pips        Float    @default(0)
+  rMultiple   Float    @default(0)
+  session     String
+  durationMin Int      @default(0)
+  status      String   @default("OPEN")
+  strategy    String?
+  tags        String   @default("[]") // JSON array as string
+  emotions    String?
+  mistakes    String   @default("[]") // JSON array as string
+  notes       String?
+  screenshot  String?
+  createdAt   DateTime @default(now())
+
+  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account MT5Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([accountId, openTime])
+  @@index([symbol])
+}
+
+model PropRuleSet {
+  id        String @id
+  name      String
+  firm      String
+  configJson String // Full rule config as JSON
+  isGlobal  Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actorEmail String
+  action    String
+  target    String
+  ip        String?
+  details   String
+  timestamp DateTime @default(now())
+
+  user User? @relation(fields: [actorId], references: [id])
+}
+
+model MT5BridgeWorker {
+  id             String  @id
+  region         String
+  status         String  @default("HEALTHY")
+  connections    Int     @default(0)
+  maxConnections Int     @default(1000)
+  cpuPct         Float   @default(0)
+  memPct         Float   @default(0)
+  uptimeHrs      Float   @default(0)
+  lastHeartbeat  DateTime @default(now())
+}

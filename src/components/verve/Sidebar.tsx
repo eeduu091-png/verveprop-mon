@@ -1,0 +1,169 @@
+"use client";
+
+import {
+  LayoutDashboard,
+  Wallet,
+  ShieldCheck,
+  BookOpen,
+  BarChart3,
+  Brain,
+  Server,
+  Zap,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { ViewKey } from "@/lib/types";
+
+interface SidebarProps {
+  active: ViewKey;
+  onSelect: (v: ViewKey) => void;
+  healthScore: number;
+  accountCount: number;
+}
+
+interface NavItem {
+  key: ViewKey;
+  label: string;
+  Icon: typeof LayoutDashboard;
+  badge?: string;
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { key: "command", label: "Command Center", Icon: LayoutDashboard },
+  { key: "accounts", label: "MT5 Accounts", Icon: Wallet, badge: "4" },
+  { key: "rules", label: "Rule Engine", Icon: ShieldCheck },
+  { key: "journal", label: "Trade Journal", Icon: BookOpen },
+  { key: "analytics", label: "Analytics & DNA", Icon: BarChart3 },
+  { key: "coach", label: "AI Coach", Icon: Brain },
+  { key: "admin", label: "Admin Portal", Icon: Server },
+];
+
+export function Sidebar({ active, onSelect, healthScore, accountCount }: SidebarProps) {
+  const healthColor =
+    healthScore >= 65 ? "#00ff88" : healthScore >= 45 ? "#ffc107" : "#ff3b30";
+
+  return (
+    <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-sidebar">
+      {/* Logo */}
+      <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
+        <div className="relative flex h-8 w-8 items-center justify-center rounded-md border border-primary/40 bg-primary/5">
+          <Zap size={16} color="#00e5ff" strokeWidth={2.5} />
+          <div
+            className="absolute inset-0 rounded-md"
+            style={{ boxShadow: "inset 0 0 8px rgba(0, 229, 255, 0.2)" }}
+          />
+        </div>
+        <div className="flex flex-col leading-none">
+          <span className="font-mono text-sm font-bold tracking-wider text-foreground">
+            VERVE
+          </span>
+          <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-primary/80">
+            PropOS
+          </span>
+        </div>
+      </div>
+
+      {/* Health Score Pill */}
+      <div className="border-b border-border px-3 py-3">
+        <div className="rounded-md border border-border bg-card/50 p-2.5">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+              Account Health
+            </span>
+            <span
+              className="font-mono text-xs font-bold"
+              style={{ color: healthColor }}
+            >
+              {healthScore}
+            </span>
+          </div>
+          <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-border">
+            <div
+              className="h-full rounded-full transition-all duration-700"
+              style={{
+                width: `${healthScore}%`,
+                backgroundColor: healthColor,
+                boxShadow: `0 0 6px ${healthColor}aa`,
+              }}
+            />
+          </div>
+          <div className="mt-1.5 flex items-center justify-between">
+            <span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground">
+              {accountCount} accounts linked
+            </span>
+            <span
+              className="font-mono text-[9px] uppercase tracking-wider"
+              style={{ color: healthColor }}
+            >
+              ACTIVE
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Nav */}
+      <nav className="flex-1 overflow-y-auto p-2 scroll-technical">
+        <div className="mb-1.5 px-2 font-mono text-[9px] uppercase tracking-[0.2em] text-muted-foreground/60">
+          Operations
+        </div>
+        <ul className="space-y-0.5">
+          {NAV_ITEMS.map((item) => {
+            const isActive = active === item.key;
+            const Icon = item.Icon;
+            return (
+              <li key={item.key}>
+                <button
+                  onClick={() => onSelect(item.key)}
+                  className={cn(
+                    "group flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left transition-all",
+                    isActive
+                      ? "bg-primary/10 text-primary glow-border-active"
+                      : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                  )}
+                >
+                  <Icon
+                    size={15}
+                    strokeWidth={2}
+                    color={isActive ? "#00e5ff" : undefined}
+                    className="shrink-0"
+                  />
+                  <span className="flex-1 font-mono text-xs font-medium uppercase tracking-wide">
+                    {item.label}
+                  </span>
+                  {item.badge && (
+                    <span
+                      className={cn(
+                        "rounded px-1.5 py-0.5 font-mono text-[9px] font-bold",
+                        isActive
+                          ? "bg-primary/20 text-primary"
+                          : "bg-muted text-muted-foreground"
+                      )}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      {/* Footer */}
+      <div className="border-t border-border p-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-muted text-[11px] font-bold text-foreground">
+            AC
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-mono text-xs font-medium text-foreground">
+              alex.chen
+            </div>
+            <div className="font-mono text-[10px] text-muted-foreground">
+              PRO · v1.0.0
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+}
