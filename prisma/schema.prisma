@@ -1,12 +1,13 @@
 // Verve Trades — Prisma Schema
-// Note: MT5 passwords are AES-256 encrypted before storage.
+// PostgreSQL is the ONLY supported database. SQLite cannot run on Vercel's
+// ephemeral serverless filesystem and is not supported in any environment.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -22,8 +23,8 @@ model User {
   timezone      String   @default("UTC")
   riskTolerance String   @default("MODERATE")
   plan          String   @default("FREE")
-  role          String   @default("USER") // USER | ADMIN
-  status        String   @default("ACTIVE") // ACTIVE | SUSPENDED | TRIALING
+  role          String   @default("USER")
+  status        String   @default("ACTIVE")
   lastLoginAt   DateTime?
   lastLoginIp   String?
   createdAt     DateTime @default(now())
@@ -68,8 +69,8 @@ model MT5Account {
   login           String
   server          String
   broker          String
-  passwordCipher  String   // AES-256 encrypted
-  status          String   @default("SYNCING") // CONNECTED | SYNCING | DELAYED | DISCONNECTED | ERROR
+  passwordCipher  String
+  status          String   @default("SYNCING")
   balance         Float    @default(0)
   equity          Float    @default(0)
   margin          Float    @default(0)
@@ -78,10 +79,10 @@ model MT5Account {
   floatingPL      Float    @default(0)
   currency        String   @default("USD")
   leverage        Int      @default(100)
-  phase           String   @default("PHASE_1") // PHASE_1 | PHASE_2 | FUNDED
-  propFirm        String   @default("CUSTOM") // FTMO | 5ERS | FUNDING_PIPS | MYFOREX_FUNDS | CUSTOM
+  phase           String   @default("PHASE_1")
+  propFirm        String   @default("CUSTOM")
   startingBalance Float    @default(10000)
-  ruleSetId       String?  // references PropRuleSet.id
+  ruleSetId       String?
   connectedAt     DateTime?
   lastTickAt      DateTime?
   createdAt       DateTime @default(now())
